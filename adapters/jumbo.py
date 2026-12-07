@@ -2,11 +2,38 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+import re
+from typing import Any, Dict, List, Optional
 from urllib.parse import quote
 import httpx
 
 from adapters.base import HEADERS_BASE, ProductoNormalizado, construir_producto, fetch_with_retry
+
+_CACHED_JUMBO_KEY: Optional[str] = None
+_KEY_RE = re.compile(r"key_[A-Za-z0-9]{12,32}")
+
+
+async def _descubrir_jumbo_key(client: httpx.AsyncClient) -> str:
+    """Intenta obtener automáticamente la llave pública de Constructor.io desde jumbo.cl."""
+    global _CACHED_JUMBO_KEY
+    if _CACHED_JUMBO_KEY:
+        return _CACHED_JUMBO_KEY
+    try:
+        resp = await fetch_with_retry(
+            client,
+            "https://www.jumbo.cl/",
+            headers=HEADERS_BASE,
+            timeout=8.0,
+            max_retries=1,
+        )
+        if resp.status_code == 200:
+            match = _KEY_RE.search(resp.text)
+            if match:
+                _CACHED_JUMBO_KEY = match.group(0)
+                return _CACHED_JUMBO_KEY
+    except Exception:
+        pass
+    return ""
 
 
 async def buscar_jumbo(
@@ -19,7 +46,10 @@ async def buscar_jumbo(
 
     key = (api_key or "").strip()
     if not key or key == "KEY_CAPTURADA_DESDE_JUMBO_CL":
-        status["detalle"] = "Requiere Constructor API Key (configurable en Ajustes)"
+        key = await _descubrir_jumbo_key(client)
+    if not key:
+        status["origen"] = "catalogo"
+        status["detalle"] = "Usando catálogo de referencia"
         return resultados, status
 
     url = f"https://ac.cnstrc.com/search/{quote(query)}?key={quote(key)}&num_results_per_page=12"

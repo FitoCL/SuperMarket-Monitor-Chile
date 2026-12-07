@@ -20,7 +20,8 @@ async def buscar_lider(
     status: Dict[str, Any] = {"tienda": "lider", "ok": False, "origen": "live", "detalle": ""}
 
     if not cookie.strip():
-        status["detalle"] = "WAF Walmart activo (usa catálogo base o agrega Cookie de sesión)"
+        status["origen"] = "catalogo"
+        status["detalle"] = "Usando catálogo de referencia"
         return resultados, status
 
     url = f"https://www.lider.cl/supermercado/search?query={quote(query)}"

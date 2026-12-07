@@ -20,7 +20,8 @@ async def buscar_acuenta(
     status: Dict[str, Any] = {"tienda": "acuenta", "ok": False, "origen": "live", "detalle": ""}
 
     if not cookie.strip():
-        status["detalle"] = "WAF Walmart activo (usa catálogo base o agrega Cookie de sesión)"
+        status["origen"] = "catalogo"
+        status["detalle"] = "Usando catálogo de referencia"
         return resultados, status
 
     url = f"https://www.acuenta.cl/search?q={quote(query)}"

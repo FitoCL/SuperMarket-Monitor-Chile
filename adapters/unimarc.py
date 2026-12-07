@@ -57,7 +57,8 @@ async def buscar_unimarc(
                 status["ok"] = True
                 status["detalle"] = f"{len(resultados)} productos en vivo"
         else:
-            status["detalle"] = f"HTTP {resp.status_code}"
+            status["origen"] = "catalogo"
+            status["detalle"] = "Usando catálogo de referencia"
     except Exception as exc:
         status["detalle"] = str(exc)[:120]
     return resultados, status

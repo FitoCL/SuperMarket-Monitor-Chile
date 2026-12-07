@@ -8,7 +8,7 @@ from urllib.parse import quote
 from bs4 import BeautifulSoup
 import httpx
 
-from adapters.base import HEADERS_BASE, ProductoNormalizado, construir_producto
+from adapters.base import HEADERS_BASE, ProductoNormalizado, construir_producto, fetch_with_retry
 
 
 async def buscar_acuenta(
@@ -28,7 +28,7 @@ async def buscar_acuenta(
     headers["Cookie"] = cookie.strip()
 
     try:
-        resp = await client.get(url, headers=headers, timeout=11.0, follow_redirects=True)
+        resp = await fetch_with_retry(client, url, headers=headers, timeout=11.0, follow_redirects=True)
         if resp.status_code == 200:
             soup = BeautifulSoup(resp.text, "html.parser")
             script = soup.find("script", id="__NEXT_DATA__")

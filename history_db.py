@@ -11,6 +11,7 @@ import json
 import os
 import sqlite3
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -382,8 +383,16 @@ def save_adapters_config(updates: Dict[str, Any]) -> Dict[str, Any]:
             current[k] = str(v).strip()
 
     tmp_path = CONFIG_PATH.with_suffix(".tmp")
-    tmp_path.write_text(json.dumps(current, indent=2, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp_path, CONFIG_PATH)
+    with _DB_LOCK:
+        tmp_path.write_text(json.dumps(current, indent=2, ensure_ascii=False), encoding="utf-8")
+        for attempt in range(4):
+            try:
+                os.replace(tmp_path, CONFIG_PATH)
+                break
+            except PermissionError:
+                if attempt == 3:
+                    raise
+                time.sleep(0.08 * (attempt + 1))
     return current
 
 

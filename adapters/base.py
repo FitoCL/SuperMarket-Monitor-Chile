@@ -4,10 +4,45 @@ Esquemas Pydantic normalizados, constantes de tiendas y parser de precio por uni
 
 from __future__ import annotations
 
+import asyncio
 import math
 import re
 from typing import Dict, Optional
+import httpx
 from pydantic import BaseModel, Field
+
+RETRY_STATUS_CODES = {429, 502, 503, 504}
+
+
+async def fetch_with_retry(
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    headers: Dict[str, str],
+    timeout: float = 10.0,
+    follow_redirects: bool = True,
+    max_retries: int = 2,
+) -> httpx.Response:
+    """Ejecuta GET asíncrono con reintentos y backoff exponencial ante 429/5xx o errores de red."""
+    last_exc: Optional[Exception] = None
+    for attempt in range(max_retries + 1):
+        try:
+            resp = await client.get(
+                url,
+                headers=headers,
+                timeout=timeout,
+                follow_redirects=follow_redirects,
+            )
+            if resp.status_code not in RETRY_STATUS_CODES or attempt == max_retries:
+                return resp
+        except httpx.TransportError as exc:
+            last_exc = exc
+            if attempt == max_retries:
+                raise
+        await asyncio.sleep(0.4 * (2 ** attempt))
+    if last_exc:
+        raise last_exc
+    raise RuntimeError("Error inesperado en fetch_with_retry")
 
 HEADERS_BASE: Dict[str, str] = {
     "User-Agent": (

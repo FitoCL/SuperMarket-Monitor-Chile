@@ -6,7 +6,7 @@ from typing import Any, Dict, List
 from urllib.parse import quote
 import httpx
 
-from adapters.base import HEADERS_BASE, ProductoNormalizado, construir_producto
+from adapters.base import HEADERS_BASE, ProductoNormalizado, construir_producto, fetch_with_retry
 
 
 async def buscar_unimarc(
@@ -22,7 +22,7 @@ async def buscar_unimarc(
     resultados: List[ProductoNormalizado] = []
     status: Dict[str, Any] = {"tienda": "unimarc", "ok": False, "origen": "live", "detalle": ""}
     try:
-        resp = await client.get(url, headers=headers, timeout=9.0, follow_redirects=True)
+        resp = await fetch_with_retry(client, url, headers=headers, timeout=9.0, follow_redirects=True)
         if resp.status_code in (200, 206):
             data = resp.json()
             if isinstance(data, list):

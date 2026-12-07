@@ -6,7 +6,7 @@ from typing import Any, Dict, List
 from urllib.parse import quote
 import httpx
 
-from adapters.base import HEADERS_BASE, ProductoNormalizado, construir_producto
+from adapters.base import HEADERS_BASE, ProductoNormalizado, construir_producto, fetch_with_retry
 
 
 async def buscar_jumbo(
@@ -24,7 +24,7 @@ async def buscar_jumbo(
 
     url = f"https://ac.cnstrc.com/search/{quote(query)}?key={quote(key)}&num_results_per_page=12"
     try:
-        resp = await client.get(url, headers=HEADERS_BASE, timeout=9.0)
+        resp = await fetch_with_retry(client, url, headers=HEADERS_BASE, timeout=9.0)
         if resp.status_code == 200:
             items = resp.json().get("response", {}).get("results", [])
             for item in items:

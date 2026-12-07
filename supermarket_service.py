@@ -95,6 +95,12 @@ async def buscar_unificado(
             # Si la tienda ya trajo resultados reales para la búsqueda actual, priorizamos lo real
             if q_clean and c_item.tienda in tiendas_con_live:
                 continue
+            # Si algún adaptador en vivo (ej. Tottus) trajo foto real de un producto equivalente, la reutilizamos
+            if c_item.imagen_url and c_item.imagen_url.startswith("/api/v1/art/"):
+                for l_item in live_results:
+                    if l_item.imagen_url and l_item.imagen_url.startswith("http") and _match_tokens(c_item.nombre, l_item.nombre):
+                        c_item.imagen_url = l_item.imagen_url
+                        break
             consolidado.append(c_item)
 
     if solo_ofertas:

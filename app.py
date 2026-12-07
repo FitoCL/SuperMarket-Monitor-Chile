@@ -1,10 +1,11 @@
 """
-ChanguitoCL — API Unificada y Monitor Inteligente de Precios de Supermercados (Chile)
+SuperMarket-Monitor — API Unificada y Monitor Inteligente de Precios de Supermercados (Chile)
 Stack: FastAPI + Uvicorn (ASGI) + SQLite WAL + Vanilla JS (Obsidian Market HUD)
 """
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import os
 import secrets
@@ -41,17 +42,44 @@ def _load_or_create_csrf_token() -> str:
 
 
 CSRF_TOKEN = _load_or_create_csrf_token()
+ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "").strip()
+SYNC_INTERVAL_SECONDS = int(os.environ.get("SYNC_INTERVAL_SECONDS", "1800"))
+
+
+async def _background_price_sync_loop() -> None:
+    """Actualiza periódicamente los precios de los ítems en seguimiento sin bloquear el servidor."""
+    while True:
+        await asyncio.sleep(max(60, SYNC_INTERVAL_SECONDS))
+        try:
+            items = history_db.listar_canasta()
+            for item in items[:8]:
+                await supermarket_service.buscar_unificado(
+                    query=item["query_busqueda"],
+                    guardar=True,
+                )
+        except asyncio.CancelledError:
+            break
+        except Exception:
+            pass
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     history_db.init_db()
     supermarket_service.sembrar_historial_inicial_si_vacio()
-    yield
+    sync_task = asyncio.create_task(_background_price_sync_loop())
+    try:
+        yield
+    finally:
+        sync_task.cancel()
+        try:
+            await sync_task
+        except asyncio.CancelledError:
+            pass
 
 
 app = FastAPI(
-    title="ChanguitoCL — Radar de Precios & Canasta Inteligente",
+    title="SuperMarket-Monitor — Radar de Precios & Canasta Inteligente",
     version="1.0.0",
     lifespan=lifespan,
 )
@@ -157,7 +185,7 @@ async def health():
     ultimo_sync = history_db.obtener_ultimo_sync()
     return {
         "status": "ok",
-        "app": "ChanguitoCL",
+        "app": "SuperMarket-Monitor",
         "fecha_cl": history_db.format_chile_ts(),
         "comuna": cfg.get("comuna", "Santiago"),
         "modo_busqueda": cfg.get("modo_busqueda", "hibrido"),
@@ -286,7 +314,11 @@ async def obtener_config():
 
 
 @app.post("/api/v1/config")
-async def actualizar_config(payload: ConfigUpdateRequest):
+async def actualizar_config(request: Request, payload: ConfigUpdateRequest):
+    if ADMIN_TOKEN:
+        sent_admin = request.headers.get("x-admin-token", "")
+        if not sent_admin or not hmac.compare_digest(sent_admin, ADMIN_TOKEN):
+            raise HTTPException(status_code=403, detail="Admin Token inválido o ausente")
     updates: Dict[str, Any] = {}
     for k, v in payload.model_dump().items():
         if v is not None:

@@ -35,7 +35,7 @@ def test_endpoints_and_csrf():
         # Home HTML & security headers
         r_home = client.get("/")
         assert r_home.status_code == 200
-        assert "ChanguitoCL" in r_home.text
+        assert "SuperMarket-Monitor" in r_home.text
         assert r_home.headers.get("x-frame-options") == "DENY"
         assert "default-src 'self'" in r_home.headers.get("content-security-policy", "")
 

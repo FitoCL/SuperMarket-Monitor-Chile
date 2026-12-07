@@ -483,7 +483,7 @@ def generar_excel_canasta() -> bytes:
     # Hoja 1: Resumen Comparativo
     ws1 = wb.active
     ws1.title = "Resumen Presupuesto"
-    ws1.append(["ChanguitoCL - Comparador de Canasta y Presupuesto", "", f"Generado: {opt['fecha_cl']}"])
+    ws1.append(["SuperMarket-Monitor - Comparador de Canasta y Presupuesto", "", f"Generado: {opt['fecha_cl']}"])
     ws1.append([])
     ws1.append(["Estrategia / Supermercado", "Productos Cubiertos", "Total CLP", "Estado Presupuesto"])
 

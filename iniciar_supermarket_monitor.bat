@@ -48,7 +48,7 @@ if not defined VENV_PY (
 
 :CHECK_DEPS
 echo [INFO] Verificando dependencias...
-"%VENV_PY%" -c "import fastapi, uvicorn, pydantic, httpx, bs4, openpyxl" >nul 2>&1
+"%VENV_PY%" -c "import fastapi, uvicorn, pydantic, httpx, bs4, openpyxl, jinja2" >nul 2>&1
 if not errorlevel 1 (
     echo [OK] Todas las dependencias listas.
     goto START_SERVER

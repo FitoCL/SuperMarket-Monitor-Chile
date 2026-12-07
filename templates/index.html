@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>ChanguitoCL — Radar de Precios &amp; Canasta Inteligente</title>
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <img src="/static/logo.svg" alt="ChanguitoCL" class="brand-logo">
+      <div>
+        <div class="brand-title">ChanguitoCL <span class="brand-badge">RADAR CL</span></div>
+        <div class="brand-subtitle">Comparador inteligente de supermercados &amp; canasta familiar</div>
+      </div>
+    </div>
+
+    <nav class="topbar-tabs" aria-label="Navegación principal">
+      <button type="button" class="tab-btn active" data-tab="gondola">🏪 Góndola &amp; Ofertas</button>
+      <button type="button" class="tab-btn" data-tab="canasta">
+        🛒 Mi Canasta <span id="navBasketCount" class="pill-count">0</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="propuestas">✨ Canastas Propuestas</button>
+    </nav>
+
+    <div class="topbar-meta">
+      <div class="status-pill" id="comunaBadge" title="Comuna activa">📍 Santiago</div>
+      <div class="clock-pill" id="chileClock">--/--/---- --:--:--</div>
+      <button type="button" class="btn btn-ghost" id="btnOpenConfig">⚙️ Conectar Súper</button>
+    </div>
+  </header>
+
+  <main class="dashboard-layout">
+    <!-- KPI Strip -->
+    <section class="kpi-grid" aria-label="Resumen de presupuesto">
+      <article class="kpi-card kpi-emerald">
+        <div class="kpi-label">⚡ Compra Inteligente Mixta</div>
+        <div class="kpi-value" id="kpiMixtaTotal">$0</div>
+        <div class="kpi-sub" id="kpiMixtaSub">Eligiendo el súper más barato por producto</div>
+      </article>
+      <article class="kpi-card kpi-cyan">
+        <div class="kpi-label">🏆 Mejor Súper Único</div>
+        <div class="kpi-value" id="kpiGanadorUnico">—</div>
+        <div class="kpi-sub" id="kpiGanadorSub">Comprando toda la canasta en un solo lugar</div>
+      </article>
+      <article class="kpi-card kpi-amber">
+        <div class="kpi-label">💰 Ahorro Máximo Detectado</div>
+        <div class="kpi-value" id="kpiAhorro">$0</div>
+        <div class="kpi-sub" id="kpiAhorroSub">Comparado contra la cadena más cara</div>
+      </article>
+      <article class="kpi-card kpi-violet">
+        <div class="kpi-label">🎯 Presupuesto Objetivo</div>
+        <div class="kpi-value" id="kpiPresupuesto">$45.000</div>
+        <div class="budget-bar-wrap">
+          <div class="budget-bar-fill" id="kpiBudgetBar"></div>
+        </div>
+        <div class="kpi-sub" id="kpiBudgetStatus">Calculando estado...</div>
+      </article>
+    </section>
+
+    <!-- TAB 1: GÓNDOLA & BUSCADOR -->
+    <section id="tab-gondola" class="tab-panel active">
+      <div class="search-panel">
+        <form id="searchForm" class="search-bar-row">
+          <div class="search-input-wrap">
+            <span class="search-icon">🔍</span>
+            <input
+              type="search"
+              id="searchInput"
+              class="search-input"
+              placeholder="Busca un producto para comparar (ej: arroz, aceite, leche, café, detergente)..."
+              autocomplete="off"
+            >
+          </div>
+          <label class="toggle-chip">
+            <input type="checkbox" id="chkSoloOfertas">
+            <span>🔥 Solo Ofertas</span>
+          </label>
+          <button type="submit" class="btn btn-primary" id="btnBuscar">Comparar en 5 Súper</button>
+          <button type="button" class="btn btn-ghost" id="btnResetVitrina">Ver Top Ahorros</button>
+        </form>
+
+        <div class="category-chips" id="categoryChips">
+          <button type="button" class="cat-chip active" data-cat="">Todas las góndolas</button>
+          <button type="button" class="cat-chip" data-cat="Abarrotes">🌾 Abarrotes</button>
+          <button type="button" class="cat-chip" data-cat="Lácteos">🥛 Lácteos</button>
+          <button type="button" class="cat-chip" data-cat="Desayuno">☕ Desayuno</button>
+          <button type="button" class="cat-chip" data-cat="Panadería">🍞 Panadería</button>
+          <button type="button" class="cat-chip" data-cat="Carnes">🥩 Carnes</button>
+          <button type="button" class="cat-chip" data-cat="Frutas y Verduras">🥑 Frutas y Verduras</button>
+          <button type="button" class="cat-chip" data-cat="Aseo y Hogar">🧼 Aseo y Hogar</button>
+          <button type="button" class="cat-chip" data-cat="Bebidas">🥤 Bebidas</button>
+        </div>
+
+        <div class="adapters-strip" id="adaptersStrip"></div>
+      </div>
+
+      <div class="section-header">
+        <div>
+          <h2 id="gondolaTitle">🏷️ Top Ofertas y Dónde Conviene Comprar Hoy</h2>
+          <p id="gondolaSubtitle" class="muted">Comparamos precio efectivo, descuento tarjeta/club y valor por kg o litro.</p>
+        </div>
+        <div class="section-actions">
+          <span class="badge-info" id="resultsCountBadge">Cargando productos...</span>
+        </div>
+      </div>
+
+      <div id="productsGrid" class="products-grid"></div>
+    </section>
+
+    <!-- TAB 2: MI CANASTA & COMPARADOR -->
+    <section id="tab-canasta" class="tab-panel">
+      <div class="basket-layout">
+        <!-- Lista de items -->
+        <div class="panel-card">
+          <div class="panel-header">
+            <div>
+              <h2>🛒 Mi Canasta de Seguimiento</h2>
+              <p class="muted">Ajusta cantidades para recalcular el supermercado ganador al instante.</p>
+            </div>
+            <div class="panel-actions">
+              <a href="/api/v1/canasta/exportar" class="btn btn-emerald" id="btnExportExcel">📊 Exportar .xlsx</a>
+              <button type="button" class="btn btn-danger-ghost" id="btnVaciarCanasta">🗑️ Vaciar</button>
+            </div>
+          </div>
+          <div id="basketItemsList" class="basket-items-list"></div>
+        </div>
+
+        <!-- Comparador y Estrategias -->
+        <div class="basket-sidebar">
+          <div class="panel-card">
+            <h3>🎯 Tu Presupuesto Objetivo</h3>
+            <form id="budgetForm" class="budget-form">
+              <input type="number" id="budgetInput" min="1000" max="5000000" step="500" value="45000" class="input-dark">
+              <button type="submit" class="btn btn-primary">Fijar Tope</button>
+            </form>
+            <div id="budgetAdvice" class="budget-advice"></div>
+          </div>
+
+          <div class="panel-card">
+            <h3>🏪 Ranking por Supermercado (Compra Única)</h3>
+            <p class="muted small-text">¿Cuánto cuesta llevar toda tu canasta en un solo supermercado?</p>
+            <div id="storeRankingList" class="store-ranking-list"></div>
+          </div>
+
+          <div class="panel-card">
+            <h3>⚡ Plan Compra Inteligente (Mixta)</h3>
+            <p class="muted small-text">Divide tu compra según dónde está más barato cada producto:</p>
+            <div id="splitPlanList" class="split-plan-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CANASTAS PROPUESTAS -->
+    <section id="tab-propuestas" class="tab-panel">
+      <div class="section-header">
+        <div>
+          <h2>✨ Canastas de Presupuesto Sugeridas</h2>
+          <p class="muted">Carga una canasta prediseñada en 1 clic para comparar cuánto cuesta en cada cadena chilena.</p>
+        </div>
+      </div>
+      <div id="suggestedBasketsGrid" class="suggested-grid"></div>
+    </section>
+  </main>
+
+  <!-- MODAL: HISTORIAL DE PRECIOS -->
+  <div id="historyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+    <div class="modal-box modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="historyModalTitle">📈 Evolución Histórica de Precio</h3>
+          <p id="historyModalSub" class="muted"></p>
+        </div>
+        <button type="button" class="btn-close" id="btnCloseHistory" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="historyStatsRow" class="history-stats-row"></div>
+        <div id="historyChartWrap" class="history-chart-wrap"></div>
+        <div id="historyTableWrap" class="history-table-wrap"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIGURACIÓN DE COMUNA Y TOKENS -->
+  <div id="configModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="configModalTitle">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div>
+          <h3 id="configModalTitle">⚙️ Conectar Supermercados &amp; Comuna</h3>
+          <p class="muted">Configura tu comuna y llaves/cookies opcionales para consultas 100% en vivo.</p>
+        </div>
+        <button type="button" class="btn-close" id="btnCloseConfig" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="configForm" class="modal-body config-form">
+        <div class="form-row">
+          <label for="cfgComuna">Comuna de referencia (Chile)</label>
+          <select id="cfgComuna" class="input-dark">
+            <option value="Santiago">Santiago Centro</option>
+            <option value="Providencia">Providencia</option>
+            <option value="Las Condes">Las Condes</option>
+            <option value="Ñuñoa">Ñuñoa</option>
+            <option value="La Florida">La Florida</option>
+            <option value="Maipú">Maipú</option>
+            <option value="Puente Alto">Puente Alto</option>
+            <option value="Viña del Mar">Viña del Mar</option>
+            <option value="Concepción">Concepción</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="cfgModo">Modo de búsqueda</label>
+          <select id="cfgModo" class="input-dark">
+            <option value="hibrido">Híbrido (APIs en vivo + Catálogo base si falta llave)</option>
+            <option value="live">Solo en vivo (únicamente cadenas con respuesta directa)</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="cfgJumboKey">Jumbo Constructor.io API Key (ac.cnstrc.com)</label>
+          <input type="text" id="cfgJumboKey" class="input-dark" placeholder="Ej: key_xxxxxxxxxxxx (opcional)">
+        </div>
+        <div class="form-row">
+          <label for="cfgLiderCookie">Cookie de sesión Lider.cl (opcional para saltar WAF)</label>
+          <input type="text" id="cfgLiderCookie" class="input-dark" placeholder="Pega aquí las cookies de lider.cl si las capturaste">
+        </div>
+        <div class="form-row">
+          <label for="cfgAcuentaCookie">Cookie de sesión aCuenta.cl (opcional)</label>
+          <input type="text" id="cfgAcuentaCookie" class="input-dark" placeholder="Pega aquí las cookies de acuenta.cl si las capturaste">
+        </div>
+        <div class="modal-footer">
+          <span id="cfgStatusMsg" class="muted"></span>
+          <button type="submit" class="btn btn-primary">Guardar Configuración</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

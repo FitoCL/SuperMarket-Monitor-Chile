@@ -24,7 +24,7 @@ async def buscar_acuenta(
         status["detalle"] = "Usando catálogo de referencia"
         return resultados, status
 
-    url = f"https://www.acuenta.cl/search?q={quote(query)}"
+    url = f"https://www.acuenta.cl/search?name={quote(query)}"
     headers = dict(HEADERS_BASE)
     headers["Cookie"] = cookie.strip()
 

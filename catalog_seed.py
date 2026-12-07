@@ -147,6 +147,21 @@ CATALOGO_BASE: List[Dict[str, Any]] = [
         },
     },
     {
+        "item_key": "cafe-nescafe-fina-seleccion-140g",
+        "nombre": "Café Liofilizado Nescafé Fina Selección Doypack 140 g",
+        "marca": "Nescafé",
+        "categoria": "Desayuno",
+        "art_slug": "cafe",
+        "tags": ["cafe", "liofilizado", "fina", "seleccion", "relleno", "doypack", "nescafe", "140g", "140 gr", "desayuno"],
+        "precios": {
+            "acuenta": {"normal": 6490, "oferta": 5290, "sku": "AC-CAF-910", "etiqueta": "Precio Bodega"},
+            "lider": {"normal": 6690, "oferta": 5490, "sku": "00844529177097", "etiqueta": "Mi Club Lider"},
+            "unimarc": {"normal": 6790, "oferta": 5690, "sku": "UN-CAF-910", "etiqueta": "Club Unimarc"},
+            "tottus": {"normal": 6890, "oferta": 5790, "sku": "TT-CAF-910", "etiqueta": "Precio CMR"},
+            "jumbo": {"normal": 6990, "oferta": 5990, "sku": "JB-CAF-910", "etiqueta": "Jumbo Prime"},
+        },
+    },
+    {
         "item_key": "mantequilla-soprole-250g",
         "nombre": "Mantequilla con Sal Soprole 250 g",
         "marca": "Soprole",
@@ -340,9 +355,21 @@ CANASTAS_SUGERIDAS: List[Dict[str, Any]] = [
 ]
 
 
+def _sin_tildes(texto: str) -> str:
+    return (
+        texto.lower()
+        .replace("á", "a")
+        .replace("é", "e")
+        .replace("í", "i")
+        .replace("ó", "o")
+        .replace("ú", "u")
+        .replace("ü", "u")
+    )
+
+
 def buscar_en_catalogo_base(query: str = "", categoria: str = "") -> List[ProductoNormalizado]:
     """Busca en el catálogo base de referencia y retorna ProductoNormalizado por tienda."""
-    q = (query or "").strip().lower()
+    q = _sin_tildes((query or "").strip())
     cat = (categoria or "").strip().lower()
     resultados: List[ProductoNormalizado] = []
 
@@ -350,10 +377,13 @@ def buscar_en_catalogo_base(query: str = "", categoria: str = "") -> List[Produc
         if cat and cat != "todas" and prod["categoria"].lower() != cat:
             continue
         if q:
-            haystack = " ".join([prod["nombre"], prod["marca"], prod["categoria"], *prod["tags"]]).lower()
+            haystack = _sin_tildes(" ".join([prod["nombre"], prod["marca"], prod["categoria"], *prod["tags"]]))
             tokens = [t for t in q.split() if len(t) >= 2]
-            if tokens and not all(tok in haystack for tok in tokens):
-                continue
+            if tokens:
+                hits = sum(1 for tok in tokens if tok in haystack)
+                min_hits = 1 if len(tokens) <= 2 else max(2, len(tokens) // 2)
+                if hits < min_hits:
+                    continue
 
         art_url = f"/api/v1/art/{prod['art_slug']}.svg"
         for tienda, info in prod["precios"].items():
